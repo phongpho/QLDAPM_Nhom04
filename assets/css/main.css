@@ -1112,6 +1112,15 @@ img {
     border: 1px solid rgba(26, 26, 26, 0.1) !important;
     color: #1A1A1A !important;
     transition: all 0.2s ease !important;
+    position: relative;
+    z-index: 6;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.gs-btn-wishlist i,
+.gs-btn-compare i {
+    pointer-events: none;
 }
 
 .gs-btn-wishlist i.fa-regular,

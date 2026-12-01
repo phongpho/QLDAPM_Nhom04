@@ -62,11 +62,13 @@
     flex-direction: column;
     align-items: flex-end;
     font-family: inherit;
+    pointer-events: none;
 }
 
 /* Nút bấm chính */
 .gs-contact-main-btn {
     position: relative;
+    pointer-events: auto;
     width: 52px;
     height: 52px;
     border-radius: 50%;

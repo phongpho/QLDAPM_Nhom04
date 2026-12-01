@@ -8,6 +8,8 @@ $gsTieude = 'Trang chủ - Đồ tập Gym & Dinh dưỡng thể thao';
 // Nhúng header và slider banner
 include(__DIR__ . '/inc/head-client.php');
 include(__DIR__ . '/inc/carousel.php');
+$gsLaTrangChu = true;
+include(__DIR__ . '/inc/recommendation.php');
 ?>
 
     <!-- Danh mục mua sắm chính -->

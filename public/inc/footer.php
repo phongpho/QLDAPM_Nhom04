@@ -133,44 +133,73 @@ function gsToggleYeuThich(btn, sanphamId) {
     });
 }
 
-function gsToggleSoSanh(btn, sanphamId) {
+window.gsSoSanhPending = window.gsSoSanhPending || {};
+
+function gsEscapeHtmlAttr(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function gsToggleSoSanh(btn, sanphamId, replaceOld) {
     if (!sanphamId) return;
-    fetch('index.php?action=ajax_sosanh_them&id=' + sanphamId, {
+    if (window.gsSoSanhPending[sanphamId]) return;
+    window.gsSoSanhPending[sanphamId] = true;
+
+    const url = 'index.php?action=ajax_sosanh_them&id=' + sanphamId + (replaceOld ? '&replace=1' : '');
+    fetch(url, {
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
     })
-    .then(res => res.json())
+    .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+    })
     .then(data => {
         if (!data.ok) {
             if (typeof Swal !== 'undefined') {
-                Swal.fire({
-                    icon: 'warning',
-                    title: data.khac_danhmuc ? 'Khác loại hàng' : 'Thông báo so sánh',
-                    html: `<p class="mb-2">${data.message}</p>` + (data.khac_danhmuc ? `<p class="text-muted small mb-0">Bạn có thể xóa danh sách so sánh cũ trên thanh dock nếu muốn so sánh nhóm mới.</p>` : ''),
-                    confirmButtonColor: '#D02545'
-                });
+                if (data.khac_danhmuc) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Khác loại hàng',
+                        html: `<p class="mb-2">${data.message}</p><p class="text-muted small mb-0">Bạn có muốn xóa danh sách so sánh cũ để bắt đầu so sánh sản phẩm mới này không?</p>`,
+                        showCancelButton: true,
+                        confirmButtonText: 'Xóa cũ &amp; So sánh mới',
+                        cancelButtonText: 'Giữ danh sách cũ',
+                        confirmButtonColor: '#D02545'
+                    }).then(result => {
+                        if (result.isConfirmed) {
+                            delete window.gsSoSanhPending[sanphamId];
+                            gsToggleSoSanh(btn, sanphamId, true);
+                        }
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Thông báo so sánh',
+                        text: data.message,
+                        confirmButtonColor: '#D02545'
+                    });
+                }
             } else {
+                if (data.khac_danhmuc && confirm(data.message + '\n\nBạn có muốn xóa danh sách cũ để so sánh sản phẩm này không?')) {
+                    delete window.gsSoSanhPending[sanphamId];
+                    gsToggleSoSanh(btn, sanphamId, true);
+                    return;
+                }
                 alert(data.message);
             }
             return;
         }
 
-        if (btn) {
-            const icon = btn.querySelector('i');
-            if (icon) {
-                if (data.sosanh) {
-                    icon.classList.remove('text-dark', 'text-white');
-                    icon.classList.add('text-danger');
-                    btn.setAttribute('title', 'Bỏ so sánh');
-                } else {
-                    icon.classList.remove('text-danger', 'text-warning');
-                    icon.classList.add('text-dark');
-                    btn.setAttribute('title', 'Thêm vào so sánh');
-                }
-            }
-            const txt = btn.querySelector('.gs-compare-btn-text');
-            if (txt) {
-                txt.textContent = data.sosanh ? 'Đang so sánh' : 'So sánh';
-            }
+        if (replaceOld) {
+            document.querySelectorAll('.gs-btn-compare i').forEach(ic => {
+                ic.classList.remove('text-danger', 'text-warning');
+                ic.classList.add('text-dark');
+            });
+            document.querySelectorAll('.gs-btn-compare').forEach(b => b.setAttribute('title', 'Thêm vào so sánh'));
+            document.querySelectorAll('.gs-btn-detail-compare').forEach(b => {
+                const txt = b.querySelector('.gs-compare-btn-text');
+                if (txt) txt.textContent = 'So sánh';
+                b.setAttribute('title', 'Thêm vào so sánh');
+            });
         }
 
         document.querySelectorAll('.gs-btn-compare[data-id="' + sanphamId + '"]').forEach(b => {
@@ -186,6 +215,14 @@ function gsToggleSoSanh(btn, sanphamId) {
                     b.setAttribute('title', 'Thêm vào so sánh');
                 }
             }
+        });
+
+        document.querySelectorAll('.gs-btn-detail-compare[data-id="' + sanphamId + '"]').forEach(b => {
+            const txt = b.querySelector('.gs-compare-btn-text');
+            if (txt) {
+                txt.textContent = data.sosanh ? 'Đang so sánh' : 'So sánh';
+            }
+            b.setAttribute('title', data.sosanh ? 'Bỏ so sánh' : 'Thêm vào so sánh');
         });
 
         gsCapNhatCompareDock(data);
@@ -205,7 +242,20 @@ function gsToggleSoSanh(btn, sanphamId) {
         }
     })
     .catch(err => {
-        console.error(err);
+        console.error('Lỗi so sánh:', err);
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'error',
+                title: 'Không thể cập nhật so sánh',
+                text: 'Vui lòng thử lại sau ít giây.',
+                confirmButtonColor: '#D02545'
+            });
+        } else {
+            alert('Không thể cập nhật so sánh, vui lòng thử lại!');
+        }
+    })
+    .finally(() => {
+        delete window.gsSoSanhPending[sanphamId];
     });
 }
 
@@ -268,8 +318,8 @@ function gsCapNhatCompareDock(data) {
 
     if (container && data.items) {
         container.innerHTML = data.items.map(it => `
-            <div class="position-relative gs-dock-item" data-id="${it.id}" title="${it.tensanpham}">
-                <img src="${it.hinhanh}" class="rounded-2 border" style="width: 38px; height: 38px; object-fit: cover; background: #fff;" onerror="gsOnErrorImg(this)">
+            <div class="position-relative gs-dock-item" data-id="${it.id}" title="${gsEscapeHtmlAttr(it.tensanpham)}">
+                <img src="${gsEscapeHtmlAttr(it.hinhanh)}" class="rounded-2 border" style="width: 38px; height: 38px; object-fit: cover; background: #fff;" onerror="gsOnErrorImg(this)">
                 <button type="button" class="btn btn-danger btn-sm p-0 rounded-circle position-absolute top-0 start-100 translate-middle d-flex align-items-center justify-content-center" style="width: 16px; height: 16px; font-size: 10px;" onclick="gsBoSoSanhDock(${it.id})">×</button>
             </div>
         `).join('');

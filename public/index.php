@@ -770,19 +770,19 @@ switch ($action) {
         break;
 
     case 'ajax_sosanh_them':
-        header('Content-Type: application/json');
+        header('Content-Type: application/json; charset=utf-8');
         $id = isset($_REQUEST['id']) ? (int) $_REQUEST['id'] : 0;
+        $replace = isset($_REQUEST['replace']) && (int) $_REQUEST['replace'] === 1;
         if ($id <= 0) {
             echo json_encode(array('ok' => false, 'message' => 'Sản phẩm không hợp lệ!'));
             exit();
         }
         if (!isset($_SESSION['gs_sosanh']) || !is_array($_SESSION['gs_sosanh'])) {
             $_SESSION['gs_sosanh'] = array();
-        }
-        $daCo = in_array($id, $_SESSION['gs_sosanh']);
-        if (!$daCo && count($_SESSION['gs_sosanh']) >= 3) {
-            echo json_encode(array('ok' => false, 'message' => 'Bạn chỉ có thể so sánh tối đa 3 sản phẩm cùng lúc!'));
-            exit();
+        } else {
+            $_SESSION['gs_sosanh'] = array_values(array_unique(array_filter(array_map('intval', $_SESSION['gs_sosanh']), function ($v) {
+                return $v > 0;
+            })));
         }
 
         $spMoi = $sp->laysanphamchitiet($id);
@@ -791,30 +791,44 @@ switch ($action) {
             exit();
         }
 
+        // Làm sạch danh sách session dựa trên các sản phẩm còn hợp lệ trong CSDL
+        $dsHienTai = !empty($_SESSION['gs_sosanh']) ? $sp->laysanphamtheomangid($_SESSION['gs_sosanh']) : array();
+        $_SESSION['gs_sosanh'] = array_values(array_map(function ($row) {
+            return (int) $row['id'];
+        }, $dsHienTai));
+
+        if ($replace) {
+            $_SESSION['gs_sosanh'] = array();
+            $dsHienTai = array();
+        }
+
+        $daCo = in_array($id, $_SESSION['gs_sosanh'], true);
+        if (!$daCo && count($_SESSION['gs_sosanh']) >= 3) {
+            echo json_encode(array('ok' => false, 'message' => 'Bạn chỉ có thể so sánh tối đa 3 sản phẩm cùng lúc!'));
+            exit();
+        }
+
         if ($daCo) {
             $_SESSION['gs_sosanh'] = array_values(array_diff($_SESSION['gs_sosanh'], array($id)));
             $trangthaiSosanh = false;
             $msg = 'Đã bỏ sản phẩm khỏi danh sách so sánh!';
         } else {
-            // kiem tra chi cho phep so sanh cung danh muc
-            if (!empty($_SESSION['gs_sosanh'])) {
-                $dsHienTai = $sp->laysanphamtheomangid($_SESSION['gs_sosanh']);
-                if (!empty($dsHienTai)) {
-                    $dmCu = (int) $dsHienTai[0]['danhmuc_id'];
-                    $tenDmCu = $dsHienTai[0]['tendanhmuc'] ?? 'Danh mục hiện tại';
-                    $dmMoi = (int) $spMoi['danhmuc_id'];
-                    $tenDmMoi = $spMoi['tendanhmuc'] ?? 'Danh mục mới';
+            // Kiểm tra chỉ cho phép so sánh cùng danh mục
+            if (!empty($dsHienTai)) {
+                $dmCu = (int) $dsHienTai[0]['danhmuc_id'];
+                $tenDmCu = $dsHienTai[0]['tendanhmuc'] ?? 'Danh mục hiện tại';
+                $dmMoi = (int) $spMoi['danhmuc_id'];
+                $tenDmMoi = $spMoi['tendanhmuc'] ?? 'Danh mục mới';
 
-                    if ($dmCu !== $dmMoi) {
-                        echo json_encode(array(
-                            'ok' => false,
-                            'khac_danhmuc' => true,
-                            'danhmuc_cu' => $tenDmCu,
-                            'danhmuc_moi' => $tenDmMoi,
-                            'message' => "Chỉ có thể so sánh các sản phẩm cùng loại hàng! Bạn đang so sánh [{$tenDmCu}], không thể đối chiếu với [{$tenDmMoi}]."
-                        ));
-                        exit();
-                    }
+                if ($dmCu !== $dmMoi) {
+                    echo json_encode(array(
+                        'ok' => false,
+                        'khac_danhmuc' => true,
+                        'danhmuc_cu' => $tenDmCu,
+                        'danhmuc_moi' => $tenDmMoi,
+                        'message' => "Chỉ có thể so sánh các sản phẩm cùng loại hàng! Bạn đang so sánh [{$tenDmCu}], không thể đối chiếu với [{$tenDmMoi}]."
+                    ));
+                    exit();
                 }
             }
             $_SESSION['gs_sosanh'][] = $id;

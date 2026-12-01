@@ -15,6 +15,9 @@ if (!isset($thongTinBmiKhach) || !isset($dsSanPhamBmiGoiy)) {
 if (empty($thongTinBmiKhach) || empty($dsSanPhamBmiGoiy)) {
     return;
 }
+
+$laTrangChu = !empty($gsLaTrangChu);
+$dsHienThiBmi = $laTrangChu ? array_slice($dsSanPhamBmiGoiy, 0, 4) : $dsSanPhamBmiGoiy;
 ?>
 
 <section class="gs-section gs-section--bmi-recommended py-5" style="border-top: 1px solid var(--gs-border); border-bottom: 1px solid var(--gs-border); background: #F7F4EC;">
@@ -41,14 +44,20 @@ if (empty($thongTinBmiKhach) || empty($dsSanPhamBmiGoiy)) {
                 </p>
             </div>
             <div>
-                <a href="index.php?action=taikhoan&tab=thetrang" class="btn-gs btn-gs--outline btn-gs--sm">
-                    Cập nhật chỉ số cơ thể
-                </a>
+                <?php if ($laTrangChu): ?>
+                    <a href="goiy.php" class="btn-gs btn-gs--primary btn-gs--sm">
+                        Xem thêm sản phẩm phù hợp với bạn <i class="fa-solid fa-arrow-right ms-1"></i>
+                    </a>
+                <?php else: ?>
+                    <a href="index.php?action=taikhoan&tab=thetrang" class="btn-gs btn-gs--outline btn-gs--sm">
+                        Cập nhật chỉ số cơ thể
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
 
         <div class="row g-4">
-            <?php foreach ($dsSanPhamBmiGoiy as $card): ?>
+            <?php foreach ($dsHienThiBmi as $card): ?>
                 <?php include(__DIR__ . '/product-card.php'); ?>
             <?php endforeach; ?>
         </div>
